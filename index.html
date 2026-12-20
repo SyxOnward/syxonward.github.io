@@ -13,7 +13,7 @@ header,section{background:white;border-radius:18px;padding:22px;margin-bottom:18
 <p id="longNote"></p>
 <div id="watch"><table><thead><tr><th style="text-align:left">股票</th><th>涨停日</th><th>涨停价</th><th>此后最高价</th><th>持续交易日</th></tr></thead><tbody id="longRows"></tbody></table></div>
 <small>从涨停后的首个交易日起，所有交易日最高价均低于当次涨停价。触及即移出，回落后不恢复。每次涨停独立统计，按涨停日从近到远排列。</small></section>
-<p>按近一年收盘涨停名单统计，比较不复权最高价。盘中结果暂定，停牌或行情不完整的记录不计入持续未触及名单。<br>名单来自东方财富和同花顺，行情来自新浪。部分 ST、新股、北交所股票可能未收录。交易时段本机约每 5 分钟计算，公网约每 10 分钟同步，显示时间为北京时间。</p><script src="data.js"></script><script>
+<p>按近一年收盘涨停名单统计，比较不复权最高价。盘中结果暂定，停牌或行情不完整的记录不计入持续未触及名单。<br>名单来自东方财富和同花顺，行情来自腾讯和新浪。部分 ST、新股、北交所股票可能未收录。交易时段云端计划每 10 分钟更新一次，调度和行情可能延迟。显示时间为北京时间。</p><script src="data.js"></script><script>
 const el=id=>document.getElementById(id)
 let selected='',out=[],index=0
 function watch(){
@@ -76,6 +76,7 @@ el('query').oninput=draw
 el('csv').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff涨停日,次交易日,股票,涨停价,次日最高,收盘或最新,偏离\n'+out.map(r=>r.join(',')).join('\n')]));a.download='次日未突破.csv';a.click()}
 draw();watch();setInterval(()=>{let s=document.createElement('script');s.src='data.js?'+Date.now();s.onload=()=>{draw();watch();s.remove()};document.body.append(s)},60000)
 </script></html>
+
 
 
 
