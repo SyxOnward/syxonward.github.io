@@ -1,0 +1,17 @@
+name: Market update
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/market.yml']
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check market access
+        run: |
+          for url in 'https://money.finance.sina.com.cn/quotes_service/api/json_v2.php/CN_MarketData.getKLineData?scale=240&ma=no&datalen=5&symbol=sh000001' 'https://qt.gtimg.cn/q=sh000001,sz000001' 'https://push2ex.eastmoney.com/getTopicZTPool?ut=7eea3edcaed734bea9cbfc24409ed989&dpt=wz.ztzt&Pageindex=0&pagesize=1000&sort=fbt:asc&date=20261218' 'https://data.10jqka.com.cn/dataapi/limit_up/limit_up_pool?page=1&limit=200&field=199112,10,code,name&filter=HS,GEM2STAR&order_field=330324&order_type=0&date=20261218'; do
+            curl -sS -A Mozilla/5.0 -e https://data.10jqka.com.cn/ --max-time 12 "$url" | head -c 180
+            echo
+          done
