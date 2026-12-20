@@ -2,16 +2,47 @@ name: Market update
 on:
   workflow_dispatch:
   push:
-    paths: ['.github/workflows/market.yml']
-permissions:
-  contents: read
+    paths: ['.github/workflows/market.yml', 'cloud.py', 'index.html']
+  schedule:
+    - cron: '32,42,52 1  * * 1-5'
+    - cron: '2,12,22,32,42,52 2,5,6 * * 1-5'
+    - cron: '2,12,22,32 3 * * 1-5'
+    - cron: '2,22,52 7 * * 1-5'
+    - cron: '12 11 * * 1-5'
+concurrency:
+  group: stock-update
+  cancel-in-progress: false
+permissions: {}
 jobs:
-  check:
+  compute:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Update quotes
+        run: python3 cloud.py
+      - name: Save statistics
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add data.js
+          if ! git diff --cached --quiet; then
+            git commit -m "Update market data"
+            git push
+          fi
+          mkdir site
+          cp index.html data.js site/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  publish:
+    needs: compute
+    permissions:
+      pages: write
+      id-token: write
+    environment: github-pages
     runs-on: ubuntu-latest
     steps:
-      - name: Check market access
-        run: |
-          for url in 'https://money.finance.sina.com.cn/quotes_service/api/json_v2.php/CN_MarketData.getKLineData?scale=240&ma=no&datalen=5&symbol=sh000001' 'https://qt.gtimg.cn/q=sh000001,sz000001' 'https://push2ex.eastmoney.com/getTopicZTPool?ut=7eea3edcaed734bea9cbfc24409ed989&dpt=wz.ztzt&Pageindex=0&pagesize=1000&sort=fbt:asc&date=20261218' 'https://data.10jqka.com.cn/dataapi/limit_up/limit_up_pool?page=1&limit=200&field=199112,10,code,name&filter=HS,GEM2STAR&order_field=330324&order_type=0&date=20261218'; do
-            curl -sS -A Mozilla/5.0 -e https://data.10jqka.com.cn/ --max-time 12 "$url" | head -c 180
-            echo
-          done
+      - uses: actions/deploy-pages@v4
