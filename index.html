@@ -1,0 +1,47 @@
+﻿<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>涨停次日观察</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1160px;padding:32px 4%;background:#f2f5f8;color:#162c42;font:14px/1.7 "Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+header,section{background:white;border-radius:18px;padding:22px;margin-bottom:18px;box-shadow:0 4px 18px #172c4008}header{background:#102e40;color:#c4dadf}h1{color:white;margin:5px 0;font-size:27px}h2{font-size:17px;margin:0 0 12px}#stats{display:flex;gap:6%;margin-top:18px;flex-wrap:wrap}b{display:block;font-size:26px;color:#70e1c7}button,input,select{font:inherit;color:inherit;border:1px solid #dde5ea;background:white;border-radius:8px;padding:7px 12px;cursor:pointer}input{width:160px}#chart{display:flex;overflow:auto;gap:4px}#chart button{flex:1;min-width:43px;padding:4px 0;border:0;font-size:12px}i{display:block;background:#48b6a4;width:54%;margin:auto;border-radius:4px 4px 0 0}.active,#chart button:hover{background:#d9f6ee!important}table{width:100%;text-align:right;white-space:nowrap;border-collapse:collapse}td,th{padding:11px;border-bottom:1px solid #edf1f5}th{color:#65788b;background:#f7f9fb}td:nth-child(3){font-weight:bold;text-align:left}td:last-child{color:#087765}small,p{color:#62778a}nav{display:flex;gap:9px;flex-wrap:wrap;align-items:center}#csv{margin-left:auto;background:#106f66;color:white}tr:hover{background:#f2fbf8}
+#daily{justify-content:center;margin:18px 0;gap:16px}#daily button{font-size:22px;background:#204858;border:0;color:white;width:46px}#daily button:disabled{opacity:.35;cursor:default}#date{font-size:21px;color:white;text-align:center}#date small{display:block;color:#a9d8d5;font-size:13px}
+</style>
+<header>沪深北 A 股　 /　 次日最高价严格低于涨停价<h1>涨停次日未触及涨停价</h1><nav id="daily"><button id="prev" aria-label="上一交易日">←</button><div id="date" aria-live="polite"></div><button id="next" aria-label="下一交易日">→</button></nav><div id="stamp"></div><div id="stats"></div></header>
+<section><nav><input id="query" placeholder="股票代码或名称"><button id="csv">导出 CSV</button></nav><p id="note"></p>
+<div style="overflow:auto"><table><thead><tr><th>涨停日</th><th>次交易日</th><th style="text-align:left">股票</th><th>涨停价</th><th>次日最高</th><th>次日收盘 / 最新</th><th>最高价偏离</th></tr></thead><tbody id="list"></tbody></table></div></section>
+<p>以收盘涨停名单为准，比较下一交易日的不复权最高价。盘中数据为暂定值，后续触及或突破将移出。停牌或行情缺失不计入分母。重复上榜按次统计。<br>名单来自东方财富和同花顺，覆盖范围可能不同，部分 ST、新股及北交所股票可能未收录。行情来自腾讯和新浪。交易时段约每 5 分钟请求更新，行情可能延迟。</p>
+<script src="data.js"></script><script>
+const el=id=>document.getElementById(id)
+let selected='',out=[],index=0
+function step(delta){
+ const d=market.days[index+delta]
+ if(!d)return
+ selected=d===market.days.at(-1)?'':d.next
+ el('query').value=''
+ draw()
+}
+el('prev').onclick=()=>step(-1)
+el('next').onclick=()=>step(1)
+function draw(){
+ const days=market.days
+ index=days.findIndex(d=>d.next===selected)
+ if(index<0)index=days.length-1
+ const d=days[index],q=el('query').value.trim().toUpperCase()
+ el('prev').disabled=index===0
+ el('next').disabled=index===days.length-1
+ el('date').textContent=d.next
+ const label=document.createElement('small')
+ label.textContent=(el('next').disabled?'最新 · ':'')+'观察日'
+ el('date').prepend(label)
+ el('stamp').textContent='涨停日 '+d.date+'　·　最近计算 '+market.time+(d.next===market.time.slice(0,10)&&market.time.slice(11,16)<'15:05'?'　盘中暂定':'')
+ const hits=d.rows.filter(r=>r.h<r.p)
+ el('stats').innerHTML=[['符合条件',hits.length],['前日涨停',d.total],['已核对',d.checked],['符合比例',d.checked?(100*hits.length/d.checked).toFixed(2)+'%':'—'],['缺行情',d.total-d.checked]].map(([a,b])=>'<div>'+a+'<b>'+b+'</b></div>').join('')
+ out=hits.filter(r=>(r.code+r.name).toUpperCase().includes(q)).map(r=>[d.date,d.next,r.name+' '+r.code,...[r.p,r.h,r.close].map(x=>x.toFixed(2)),((r.h/r.p-1)*100).toFixed(2)+'%'])
+ el('note').textContent=!d.checked?'暂无有效行情':!hits.length?'当日已核对的股票中没有符合条件的股票':!out.length?'未找到匹配的股票':'当前显示 '+out.length+' 条'
+ el('list').replaceChildren()
+ for(let row of out){let tr=el('list').insertRow();for(let x of row)tr.insertCell().textContent=x}
+}
+el('query').oninput=draw
+el('csv').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff涨停日,次交易日,股票,涨停价,次日最高,收盘或最新,偏离\n'+out.map(r=>r.join(',')).join('\n')]));a.download='次日未突破.csv';a.click()}
+draw();setInterval(()=>{let s=document.createElement('script');s.src='data.js?'+Date.now();s.onload=()=>{draw();s.remove()};document.body.append(s)},60000)
+</script></html>
+
+
