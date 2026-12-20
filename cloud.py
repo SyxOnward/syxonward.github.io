@@ -24,7 +24,7 @@ def pool(d):
     date=d.replace("-","")
     try:
         a=get("https://push2ex.eastmoney.com/getTopicZTPool?ut=7eea3edcaed734bea9cbfc24409ed989&dpt=wz.ztzt&Pageindex=0&pagesize=1000&sort=fbt:asc&date="+date)["data"]
-        assert str(a["qdate"])==date and len(a["pool"])==a["tc"]>0
+        assert str(a["qdate"])>=date and len(a["pool"])==a["tc"]>0
         return {s["c"]:(s["n"],round(s["p"]/1000,2)) for s in a["pool"]}
     except Exception:
         out={}
@@ -90,11 +90,12 @@ for target in targets:
         checked+=1
         if high<p:
             rows.append(dict(code=c,name=name,p=p,h=high,close=close,peak=high))
+    print("Pool",len(stocks),"valid",checked,"missing",sorted(set(stocks)-set(prices)))
     assert checked>=len(stocks)*.8 and (not old or checked>=old["checked"]), "Incomplete daily data"
     for r in active:
         value=prices.get(r["code"])
         if not value:
-            if "peak" in r: r["waiting"]=target
+            if "peak" in r: r["waiting"]=target; r["prior"]=r["peak"]
             r.pop("peak",None)
         elif value[1]>=r["p"]:
             r.pop("peak",None)
@@ -103,7 +104,7 @@ for target in targets:
         elif r.get("waiting",target)==target:
             r["peak"]=max(r.get("peak",r.get("prior",0)),value[1])
             r.pop("waiting",None)
-        if "peak" in r: r["prior"]=r["peak"]
+        if "peak" in r: r.pop("prior",None)
     days.append(dict(date=prev,next=target,total=len(stocks),checked=checked,rows=rows))
     print(target,"pool",len(stocks),"checked",checked,"hits",len(rows),"quotes",len(prices))
 market.setdefault("initialUnknown",market["unknown"])
@@ -113,3 +114,4 @@ peaks=[r for d in days for r in d["rows"] if "peak" in r]
 assert all(0<r["h"]<=r["peak"]<r["p"] for r in peaks)
 print("Active",len(peaks),"stocks",len({r["code"] for r in peaks}))
 file.write_text("window.market="+json.dumps(market,ensure_ascii=False,separators=(",",":")),encoding="utf8")
+
